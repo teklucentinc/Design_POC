@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Surgery Pipeline</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<style>
+:root {
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --border-radius-md: 6px;
+  --border-radius-lg: 8px;
+  --color-border-secondary: #d1d5db;
+  --color-border-tertiary: #e5e7eb;
+  --color-background-primary: #ffffff;
+  --color-background-secondary: #f9fafb;
+  --color-text-primary: #111827;
+  --color-text-secondary: #4b5563;
+  --color-text-tertiary: #9ca3af;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans);font-size:13px;background-color:#ffffff;color:var(--color-text-primary);padding:20px;}
+
+/* Chevron heatmap strip */
+.chev-outer{margin-bottom:16px}
+.chev-strip{display:flex;align-items:stretch;overflow-x:auto;-ms-overflow-style:none;scrollbar-width:none;border-radius:var(--border-radius-lg);overflow:hidden;border:0.5px solid var(--color-border-tertiary);background:var(--color-background-primary)}
+.chev-strip::-webkit-scrollbar{display:none}
+.chev-item{position:relative;display:flex;flex-direction:column;flex-shrink:0;cursor:pointer;user-select:none;min-width:86px;flex:1;margin-left:-16px}
+.chev-item:first-child{margin-left:0}
+.chev-body{display:flex;flex-direction:column;justify-content:center;padding:10px 8px 10px 24px;height:64px;transition:filter .15s;position:relative;z-index:1;clip-path:polygon(2px 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 2px 100%, 18px 50%)}
+.chev-item:first-child .chev-body{padding-left:14px;clip-path:polygon(0% 0%, calc(100% - 16px) 0%, 100% 50%, calc(100% - 16px) 100%, 0% 100%)}
+.chev-item:last-child .chev-body{padding-right:14px;clip-path:polygon(2px 0%, 100% 0%, 100% 100%, 2px 100%, 18px 50%)}
+.chev-count{font-size:18px;font-weight:500;line-height:1;margin-bottom:2px}
+.chev-name{font-size:9px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chev-icon-wrap{font-size:10px;margin-bottom:3px}
+.chev-item:hover .chev-body{filter:brightness(0.93)}
+.chev-item.active .chev-body{filter:brightness(0.88)}
+.active-bar{position:absolute;bottom:0;left:0;right:0;height:3px;background:rgba(0,0,0,0.25);border-radius:0;opacity:0;transition:opacity .15s}
+.chev-item.active .active-bar{opacity:1}
+
+/* Legend */
+.heat-legend{display:flex;align-items:center;gap:6px;margin-top:8px;justify-content:flex-end}
+.heat-legend-label{font-size:10px;color:var(--color-text-secondary)}
+.heat-swatch{display:flex;gap:2px}
+.heat-swatch span{width:16px;height:6px;border-radius:1px}
+
+/* Table */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:11px;font-weight:500;color:var(--color-text-secondary);padding:8px 12px;border-bottom:0.5px solid var(--color-border-tertiary);white-space:nowrap;letter-spacing:.04em}
+.tbl td{padding:10px 12px;border-bottom:0.5px solid var(--color-border-tertiary);color:var(--color-text-primary);vertical-align:middle}
+.tbl tr.row-toggle:hover td{background:var(--color-background-secondary)}
+.tbl tr.expanded>td{background:var(--color-background-secondary)}
+.expand-row td{padding:0;background:var(--color-background-secondary)!important}
+.row-toggle{cursor:pointer;user-select:none}
+.chevron-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:4px;transition:transform .2s;color:var(--color-text-secondary)}
+.chevron-icon.open{transform:rotate(90deg)}
+.status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
+.badge{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:500;padding:2px 8px;border-radius:20px}
+.badge-blue{background:#E6F1FB;color:#0C447C}
+.badge-amber{background:#FAEEDA;color:#854F0B}
+.badge-teal{background:#E1F5EE;color:#085041}
+.badge-gray{background:#F1EFE8;color:#5F5E5A}
+.alert-chip{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:500;padding:2px 7px;border-radius:20px;background:#FAEEDA;color:#854F0B}
+.tab{font-size:12px;font-weight:500;padding:5px 13px;border-radius:var(--border-radius-md);cursor:pointer;border:0.5px solid transparent;color:var(--color-text-secondary)}
+.tab.active{background:var(--color-background-primary);border-color:var(--color-border-secondary);color:var(--color-text-primary)}
+.count-pill{display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;min-width:17px;height:17px;padding:0 4px;border-radius:20px;background:#E6F1FB;color:#0C447C;margin-left:3px}
+.count-pill.red{background:#FCEBEB;color:#A32D2D}
+.search-box{display:flex;align-items:center;gap:6px;background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:5px 10px;width:190px}
+.search-box input{background:transparent;border:none;outline:none;font-size:12px;color:var(--color-text-primary);width:100%}
+.showing-bar{font-size:11px;color:var(--color-text-secondary);padding:5px 0 8px;display:flex;align-items:center;gap:8px}
+.filter-pill{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:500;padding:2px 8px;border-radius:20px;background:#E6F1FB;color:#0C447C;cursor:pointer}
+.filter-pill:hover{background:#B5D4F4}
+
+/* Timeline */
+.timeline-wrap{padding:18px 20px 20px}
+.tl-label{font-size:11px;font-weight:500;color:var(--color-text-secondary);letter-spacing:.05em;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.tl-scroll{overflow-x:auto;padding-bottom:4px}
+.tl-track{display:flex;align-items:flex-start;min-width:max-content}
+.tl-node-wrap{display:flex;flex-direction:column;align-items:center;width:82px;flex-shrink:0}
+.tl-graphic-area{height:80px;width:100%;display:flex;justify-content:center;align-items:center;position:relative}
+.tl-connector{height:80px;display:flex;align-items:center;flex-shrink:0}
+.tl-connector svg{display:block;position:relative;z-index:1}
+.tl-dot{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;transition:transform .15s;border:2px solid transparent;position:relative;z-index:2}
+.tl-dot:hover{transform:scale(1.09)}
+.tl-dot.done{background:#E1F5EE;border-color:#1D9E75;color:#085041}
+.tl-dot.action{background:#FAEEDA;border-color:#EF9F27;color:#854F0B}
+.tl-dot.pending{background:var(--color-background-secondary);border-color:var(--color-border-tertiary);color:var(--color-text-tertiary)}
+.tl-stage-name{font-size:9.5px;font-weight:500;text-align:center;margin-top:5px;color:var(--color-text-secondary);max-width:76px;line-height:1.3}
+.tl-date{font-size:9px;text-align:center;margin-top:2px;color:var(--color-text-tertiary)}
+.tl-bilateral-branch{position:absolute;inset:0;width:100%;height:100%}
+.tl-bi-dot-wrap{position:absolute;left:50%;width:28px;margin-left:-14px;display:flex;flex-direction:column;align-items:center}
+.tl-bi-dot-wrap.top-branch{top:0}
+.tl-bi-dot-wrap.bot-branch{top:40px}
+.tl-bi-label{position:absolute;right:100%;top:14px;transform:translateY(-50%);margin-right:6px;font-size:8px;font-weight:600;color:var(--color-text-secondary)}
+.tl-bi-dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;cursor:pointer;border:2px solid transparent;transition:transform .15s;position:relative;z-index:2}
+.tl-bi-dot:hover{transform:scale(1.09)}
+.tl-bi-dot.done{background:#E1F5EE;border-color:#1D9E75;color:#085041}
+.tl-bi-dot.pending{background:var(--color-background-secondary);border-color:var(--color-border-tertiary);color:var(--color-text-tertiary)}
+.tl-bi-date{font-size:8px;color:var(--color-text-tertiary);white-space:nowrap;margin-top:2px;line-height:1}
+
+/* Modal Styles */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0); pointer-events: none;
+  transition: background 0.3s ease; z-index: 9999;
+  display: none; align-items: center; justify-content: center;
+}
+.modal-overlay.active {
+  background: rgba(0,0,0,0.5); pointer-events: auto;
+}
+.modal-content {
+  position: fixed; background: var(--color-background-primary);
+  border-radius: var(--border-radius-lg); padding: 24px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.25); opacity: 0;
+  transform-origin: center; transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none; width: 340px; max-width: 90vw;
+}
+.modal-content.active {
+  opacity: 1; pointer-events: auto;
+}
+.modal-form { display: flex; flex-direction: column; gap: 4px; }
+.form-title{font-size:15px;font-weight:500;color:var(--color-text-primary);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.form-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;width:100%}
+.form-group{display:flex;flex-direction:column;gap:4px;min-width:70px}
+.form-group label{font-size:11px;color:var(--color-text-secondary);font-weight:500}
+.form-group input,.form-group select{font-size:13px;padding:6px 10px;height:32px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-primary);color:var(--color-text-primary);width:100%;box-sizing:border-box;}
+.form-group input.auto-f{background:var(--color-background-secondary);color:var(--color-text-secondary)}
+.form-actions{display:flex;gap:8px;margin-top:14px}
+.btn-save{font-size:13px;padding:6px 18px;background:#1D9E75;color:#fff;border:none;border-radius:var(--border-radius-md);cursor:pointer;font-weight:500}
+.btn-save:hover{background:#0F6E56}
+.btn-cancel{font-size:13px;padding:6px 14px;background:transparent;color:var(--color-text-secondary);border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);cursor:pointer}
+.override-link{font-size:10px;color:#185FA5;cursor:pointer;margin-top:2px;display:inline-block}
+.info-note{font-size:11.5px;color:var(--color-text-secondary);background:var(--color-background-secondary);padding:8px 12px;border-radius:var(--border-radius-md);border-left:3px solid #378ADD;margin-bottom:12px;}
+</style>
+</head>
+<body>
+<h2 class="sr-only" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;">Surgery pipeline with heatmap chevron strip and expandable patient table</h2>
+
+<div style="padding:0 0 1rem; max-width: 1200px; margin: 0 auto;">
+
+  <div class="chev-outer">
+    <div class="chev-strip" id="chev-strip"></div>
+    <div class="heat-legend">
+      <span class="heat-legend-label">Fewer patients</span>
+      <div class="heat-swatch" id="heat-swatch"></div>
+      <span class="heat-legend-label">More patients</span>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+    <div style="display:flex;gap:2px">
+      <div class="tab active">Current <span class="count-pill">133</span></div>
+      <div class="tab">Exceptions <span class="count-pill red">1</span></div>
+      <div class="tab">Archived <span class="count-pill">9</span></div>
+    </div>
+    <div class="search-box">
+      <i class="ti ti-search" style="font-size:13px;color:var(--color-text-secondary)" aria-hidden="true"></i>
+      <input placeholder="Search patients…" id="search-input" oninput="applyFilters()"/>
+    </div>
+  </div>
+
+  <div class="showing-bar" id="showing-bar">
+    Showing <strong id="showing-count">6</strong> of 6 patients
+  </div>
+
+  <table class="tbl">
+    <thead>
+      <tr>
+        <th style="width:28px"></th>
+        <th>Patient name</th>
+        <th>Ref date</th>
+        <th>Consult date</th>
+        <th>SC date</th>
+        <th>SX date</th>
+        <th>Referring doctor</th>
+        <th>Status</th>
+        <th>Alerts</th>
+      </tr>
+    </thead>
+    <tbody id="table-body"></tbody>
+  </table>
+</div>
+
+<!-- Modal Container -->
+<div id="modal-overlay" class="modal-overlay" onclick="closeForm()">
+  <div id="modal-content" class="modal-content" onclick="event.stopPropagation()"></div>
+</div>
+
+<script>
+const PIPELINE = [
+  {id:'ref',           label:'Referral received',  short:'Referral',   icon:'ti-mail',             count:14},
+  {id:'consult_booked',label:'Consult booked',     short:'Consult bkd',icon:'ti-calendar',         count:49},
+  {id:'consult_done',  label:'Consult completed',  short:'Consult done',icon:'ti-circle-check',    count:1},
+  {id:'waitlist',      label:'Surgical waitlist',  short:'Waitlist',   icon:'ti-clock',            count:29},
+  {id:'sc',            label:'SC booked',          short:'SC booked',  icon:'ti-clipboard-text',   count:17},
+  {id:'sx_booked',     label:'SX booked',          short:'SX booked',  icon:'ti-calendar-event',   count:12},
+  {id:'sx_done',       label:'SX completed',       short:'SX done',    icon:'ti-activity',         count:8},
+  {id:'pow1',          label:'POW1 done',          short:'POW1',       icon:'ti-eye',              count:6},
+  {id:'final_po',      label:'Final post-op',      short:'Final PO',   icon:'ti-stethoscope',      count:5},
+  {id:'po_form',       label:'PO data form',       short:'PO form',    icon:'ti-file-description', count:4},
+  {id:'comgmt',        label:'Co-mgmt complete',   short:'Co-mgmt',    icon:'ti-currency-dollar',  count:3},
+];
+
+const STAGES = [
+  {id:'ref',           label:'Referral received',    icon:'ti-mail',             auto:true},
+  {id:'consult_booked',label:'Consult booked',       icon:'ti-calendar',         auto:true},
+  {id:'consult_done',  label:'Consult completed',    icon:'ti-circle-check',     auto:true, hasStatus:true},
+  {id:'waitlist',      label:'Surgical waitlist',    icon:'ti-list',             auto:false},
+  {id:'sc',            label:'SC booked',            icon:'ti-clipboard-text',   auto:true, userFields:true},
+  {id:'sx_booked',     label:'SX booked',            icon:'ti-calendar-event',   auto:true, bilateral:true},
+  {id:'sx_done',       label:'SX completed',         icon:'ti-activity',         auto:true, bilateral:true},
+  {id:'pow1',          label:'POW1 done',            icon:'ti-eye',              auto:true, bilateral:true},
+  {id:'ldd',           label:'LDD treatments',       icon:'ti-radiation',        auto:true, lalOnly:true},
+  {id:'final_po',      label:'Final post-op visit',  icon:'ti-stethoscope',      auto:true},
+  {id:'po_form',       label:'Post-op data form',    icon:'ti-file-description', auto:true},
+  {id:'comgmt',        label:'Co-mgmt fees complete',icon:'ti-currency-dollar',  auto:false, userFields:true},
+];
+
+const patients = [
+  {id:'OLEC-0398',name:'Parker, Peter',    ref:'2026-02-28',consult:'—',sc:'—',sx:'—',doctor:'Akerman, Curtis',clinic:'Milton Vision',  eye:'OD',isLAL:false,alert:null,
+   stages:{ref:{done:true,date:'2026-02-28'},consult_booked:{done:false},consult_done:{done:false},waitlist:{done:false},sc:{done:false},sx_booked:{done:false},sx_done:{done:false},pow1:{done:false},ldd:{done:false},final_po:{done:false},po_form:{done:false},comgmt:{done:false}}},
+  {id:'OLEC-0421',name:'Barba, Rafael',    ref:'2025-02-17',consult:'2025-04-09',sc:'2025-04-15',sx:'2025-04-21',doctor:'Akerman, Gail',clinic:'20/10 Vision',eye:'OU',isLAL:false,alert:null,
+   stages:{ref:{done:true,date:'2025-02-17'},consult_booked:{done:true,date:'2025-03-10'},consult_done:{done:true,date:'2025-04-09',status:'Normal'},waitlist:{done:true,value:'OLE'},sc:{done:true,date:'2025-04-15',eye:'OU',pkg:'RLE'},sx_booked:{done:true,date:'2025-04-21',od:'2025-04-21',os:'2025-04-28'},sx_done:{done:true,date:'2025-04-21',od:'2025-04-21',os:'2025-04-28'},pow1:{done:true,date:'2025-05-05',od:'2025-05-05',os:'2025-05-12'},ldd:{done:false},final_po:{done:true,date:'2025-06-01'},po_form:{done:true,date:'2025-06-02'},comgmt:{done:true,amount:'$300',fee_ref:'CM-2891'}}},
+  {id:'OLEC-0445',name:'Novak, Casey',     ref:'2025-01-17',consult:'2025-02-03',sc:'—',sx:'—',doctor:'Akerman, Gail',clinic:'20/10 Vision',eye:'OD',isLAL:false,alert:'consult',
+   stages:{ref:{done:true,date:'2025-01-17'},consult_booked:{done:true,date:'2025-01-28'},consult_done:{done:true,date:'2025-02-03',status:'Borderline'},waitlist:{done:true,value:'SJ'},sc:{done:false},sx_booked:{done:false},sx_done:{done:false},pow1:{done:false},ldd:{done:false},final_po:{done:false},po_form:{done:false},comgmt:{done:false}}},
+  {id:'OLEC-0452',name:'Scott, Montgomery',ref:'2026-02-05',consult:'2026-02-18',sc:'—',sx:'—',doctor:'Akerman, Curtis',clinic:'Milton Vision',eye:'OU',isLAL:false,alert:'consult',
+   stages:{ref:{done:true,date:'2026-02-05'},consult_booked:{done:true,date:'2026-02-12'},consult_done:{done:true,date:'2026-02-18',status:'Normal'},waitlist:{done:false},sc:{done:false},sx_booked:{done:false},sx_done:{done:false},pow1:{done:false},ldd:{done:false},final_po:{done:false},po_form:{done:false},comgmt:{done:false}}},
+  {id:'OLEC-0460',name:'Geller, Ross',     ref:'2026-02-02',consult:'2026-02-12',sc:'—',sx:'—',doctor:'Akerman, Gail',clinic:'20/10 Vision',eye:'OD',isLAL:true,alert:null,
+   stages:{ref:{done:true,date:'2026-02-02'},consult_booked:{done:true,date:'2026-02-08'},consult_done:{done:true,date:'2026-02-12',status:'Normal'},waitlist:{done:false},sc:{done:false},sx_booked:{done:false},sx_done:{done:false},pow1:{done:false},ldd:{done:false},final_po:{done:false},po_form:{done:false},comgmt:{done:false}}},
+  {id:'OLEC-0471',name:'Keating, Annalise',ref:'2026-01-19',consult:'2026-02-02',sc:'2026-03-19',sx:'—',doctor:'Akerman, Curtis',clinic:'Milton Vision',eye:'OU',isLAL:false,alert:null,
+   stages:{ref:{done:true,date:'2026-01-19'},consult_booked:{done:true,date:'2026-01-26'},consult_done:{done:true,date:'2026-02-02',status:'Normal'},waitlist:{done:true,value:'Both'},sc:{done:true,date:'2026-03-10',eye:'OU',pkg:'R1'},sx_booked:{done:false},sx_done:{done:false},pow1:{done:false},ldd:{done:false},final_po:{done:false},po_form:{done:false},comgmt:{done:false}}},
+];
+
+let activeTile = null;
+let expandedRow = null;
+let modalOrigin = {x: 0, y: 0};
+
+const maxCount = Math.max(...PIPELINE.map(s=>s.count));
+const minCount = Math.min(...PIPELINE.map(s=>s.count));
+
+function heatColor(count) {
+  const t = (count - minCount) / (maxCount - minCount || 1);
+  if(t >= 0.8) return {bg:'#185FA5', text:'#E6F1FB', name:'#B5D4F4', count:'#ffffff'};
+  if(t >= 0.6) return {bg:'#378ADD', text:'#E6F1FB', name:'#B5D4F4', count:'#ffffff'};
+  if(t >= 0.4) return {bg:'#85B7EB', text:'#042C53', name:'#185FA5', count:'#042C53'};
+  if(t >= 0.2) return {bg:'#B5D4F4', text:'#042C53', name:'#185FA5', count:'#0C447C'};
+  return           {bg:'#E6F1FB', text:'#185FA5', name:'#378ADD',  count:'#0C447C'};
+}
+
+function renderChevrons() {
+  const strip = document.getElementById('chev-strip');
+  strip.innerHTML = '';
+
+  PIPELINE.forEach((s, i) => {
+    const col = heatColor(s.count);
+    const isActive = activeTile === s.id;
+    const activeBg = isActive ? 'rgba(0,0,0,0.12)' : 'transparent';
+
+    const item = document.createElement('div');
+    item.className = 'chev-item' + (isActive ? ' active' : '');
+
+    item.innerHTML = `
+      <div class="chev-body" style="background:${col.bg}">
+        <div style="position:absolute;inset:0;background:${activeBg};pointer-events:none"></div>
+        <div class="chev-icon-wrap" style="color:${col.name}"><i class="ti ${s.icon}" aria-hidden="true"></i></div>
+        <div class="chev-count" style="color:${col.count}">${s.count}</div>
+        <div class="chev-name" style="color:${col.name}">${s.short}</div>
+        <div class="active-bar"></div>
+      </div>`;
+
+    item.onclick = () => {
+      activeTile = activeTile === s.id ? null : s.id;
+      renderChevrons();
+      applyFilters();
+    };
+    strip.appendChild(item);
+  });
+
+  const swatch = document.getElementById('heat-swatch');
+  const stops = ['#E6F1FB','#B5D4F4','#85B7EB','#378ADD','#185FA5'];
+  swatch.innerHTML = stops.map(c=>`<span style="background:${c}"></span>`).join('');
+}
+
+function getBranchSVG(type, isDoneOD, isDoneOS) {
+  const w = 30; // Connector width
+  const h = 80; // Container height
+  const cy = 40; // Center vertical
+  const yTop = 14; // Matches the exact center of the top bilateral dot
+  const yBot = 54; // Matches the exact center of the bottom bilateral dot
+
+  const colDone = '#1D9E75';
+  const colPend = 'var(--color-border-tertiary)';
+
+  // Determine line colors based on the destination node's completion status
+  const cTop = isDoneOD ? colDone : colPend;
+  const cBot = isDoneOS ? colDone : colPend;
+  const cSingle = isDoneOD ? colDone : colPend; // If single, OD status holds the master status
+
+  let svg = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" xmlns="http://www.w3.org/2000/svg">`;
+  
+  if (type === 'single') {
+    svg += `<line x1="0" y1="${cy}" x2="${w}" y2="${cy}" stroke="${cSingle}" stroke-width="2"/>`;
+  } else if (type === 'split') {
+    svg += `<path d="M 0 ${cy} C ${w/2} ${cy}, ${w/2} ${yTop}, ${w} ${yTop}" stroke="${cTop}" stroke-width="2"/>`;
+    svg += `<path d="M 0 ${cy} C ${w/2} ${cy}, ${w/2} ${yBot}, ${w} ${yBot}" stroke="${cBot}" stroke-width="2"/>`;
+  } else if (type === 'parallel') {
+    svg += `<line x1="0" y1="${yTop}" x2="${w}" y2="${yTop}" stroke="${cTop}" stroke-width="2"/>`;
+    svg += `<line x1="0" y1="${yBot}" x2="${w}" y2="${yBot}" stroke="${cBot}" stroke-width="2"/>`;
+  } else if (type === 'merge') {
+    svg += `<path d="M 0 ${yTop} C ${w/2} ${yTop}, ${w/2} ${cy}, ${w} ${cy}" stroke="${cSingle}" stroke-width="2"/>`;
+    svg += `<path d="M 0 ${yBot} C ${w/2} ${yBot}, ${w/2} ${cy}, ${w} ${cy}" stroke="${cSingle}" stroke-width="2"/>`;
+  }
+  
+  svg += `</svg>`;
+  return svg;
+}
+
+function stageStatus(p) {
+  const s = p.stages;
+  if(s.comgmt&&s.comgmt.done) return 'comgmt';
+  if(s.po_form&&s.po_form.done) return 'po_form';
+  if(s.final_po&&s.final_po.done) return 'final_po';
+  if(s.pow1&&s.pow1.done) return 'pow1';
+  if(s.sx_done&&s.sx_done.done) return 'sx_done';
+  if(s.sx_booked&&s.sx_booked.done) return 'sx_booked';
+  if(s.sc&&s.sc.done) return 'sc';
+  if(s.waitlist&&s.waitlist.done) return 'waitlist';
+  if(s.consult_done&&s.consult_done.done) return 'consult_done';
+  if(s.consult_booked&&s.consult_booked.done) return 'consult_booked';
+  return 'ref';
+}
+
+function statusBadge(p) {
+  const st = stageStatus(p);
+  const map = {
+    comgmt:        ['badge-teal','#1D9E75','Co-mgmt complete'],
+    po_form:       ['badge-blue','#378ADD','PO form done'],
+    final_po:      ['badge-blue','#378ADD','Final post-op'],
+    pow1:          ['badge-blue','#378ADD','POW1 done'],
+    sx_done:       ['badge-blue','#378ADD','SX completed'],
+    sx_booked:     ['badge-amber','#EF9F27','SX booked'],
+    sc:            ['badge-amber','#EF9F27','SC booked'],
+    waitlist:      ['badge-amber','#EF9F27','Surgical waitlist'],
+    consult_done:  ['badge-blue','#378ADD','Consult completed'],
+    consult_booked:['badge-gray','#888780','Consult booked'],
+    ref:           ['badge-gray','#888780','Referral received'],
+  };
+  const [cls,dot,lbl] = map[st]||map.ref;
+  return `<span class="badge ${cls}"><span class="status-dot" style="background:${dot}"></span>${lbl}</span>`;
+}
+
+function applyFilters() {
+  const q = (document.getElementById('search-input').value||'').toLowerCase();
+  const list = patients.filter(p => {
+    const ms = !q || p.name.toLowerCase().includes(q) || p.doctor.toLowerCase().includes(q) || p.id.toLowerCase().includes(q);
+    const mt = !activeTile || stageStatus(p)===activeTile;
+    return ms && mt;
+  });
+  renderRows(list);
+  document.getElementById('showing-count').textContent = list.length;
+  const bar = document.getElementById('showing-bar');
+  const old = bar.querySelector('.filter-pill');
+  if(old) old.remove();
+  if(activeTile) {
+    const td = PIPELINE.find(t=>t.id===activeTile);
+    if(td){
+      const pill = document.createElement('span');
+      pill.className='filter-pill';
+      pill.innerHTML=`<i class="ti ti-filter" aria-hidden="true" style="font-size:10px"></i>${td.label}&nbsp;<i class="ti ti-x" aria-hidden="true" style="font-size:10px"></i>`;
+      pill.onclick=()=>{ activeTile=null; renderChevrons(); applyFilters(); };
+      bar.appendChild(pill);
+    }
+  }
+}
+
+function renderRows(list) {
+  const tbody = document.getElementById('table-body');
+  tbody.innerHTML = '';
+  list.forEach(p => {
+    const isExp = expandedRow === p.id;
+    const tr = document.createElement('tr');
+    tr.className = 'row-toggle' + (isExp?' expanded':'');
+    tr.id = 'row-'+p.id;
+    tr.innerHTML = `
+      <td><span class="chevron-icon${isExp?' open':''}" id="chev-${p.id}"><i class="ti ti-chevron-right" aria-hidden="true"></i></span></td>
+      <td style="font-weight:500">${p.name}</td>
+      <td style="font-size:12px">${p.ref}</td>
+      <td style="font-size:12px">${p.consult}</td>
+      <td style="font-size:12px">${p.sc}</td>
+      <td style="font-size:12px">${p.sx}</td>
+      <td><span style="font-size:12px">${p.doctor}</span><br><span style="font-size:11px;color:var(--color-text-secondary)">${p.clinic}</span></td>
+      <td>${statusBadge(p)}</td>
+      <td>${p.alert?'<span class="alert-chip"><i class="ti ti-calendar-exclamation" aria-hidden="true"></i> Consult</span>':'—'}</td>`;
+    tr.onclick = () => toggleRow(p.id);
+    tbody.appendChild(tr);
+
+    const expTr = document.createElement('tr');
+    expTr.className = 'expand-row';
+    expTr.id = 'expand-'+p.id;
+    expTr.style.display = isExp ? '' : 'none';
+    const td = document.createElement('td');
+    td.colSpan = 9;
+    expTr.appendChild(td);
+    tbody.appendChild(expTr);
+    if(isExp) setTimeout(()=>renderTimeline(p.id), 0);
+  });
+}
+
+function toggleRow(pid) {
+  expandedRow = expandedRow===pid ? null : pid;
+  applyFilters();
+}
+
+function renderTimeline(pid) {
+  const p = patients.find(x=>x.id===pid);
+  if(!p) return;
+  const td = document.querySelector('#expand-'+pid+' td');
+  if(!td) return;
+  const isBilateral = p.eye==='OU';
+  const vis = STAGES.filter(s=>!s.lalOnly||p.isLAL);
+
+  let html = `<div class="timeline-wrap">
+    <div class="tl-label">
+      <i class="ti ti-route" aria-hidden="true" style="font-size:14px;color:#378ADD"></i>
+      ${p.name} &nbsp;·&nbsp; ${p.id} &nbsp;·&nbsp; <strong style="font-weight:500">${p.eye}</strong>
+      ${p.isLAL?'<span class="badge badge-blue" style="font-size:9px;padding:1px 6px;margin-left:4px">LAL</span>':''}
+    </div>
+    <div class="tl-scroll"><div class="tl-track">`;
+
+  vis.forEach((stage, i) => {
+    const sd = p.stages[stage.id]||{};
+    const isBil = stage.bilateral && isBilateral;
+    const isDone = !!sd.done;
+    
+    // Evaluate component status depending on branching structure
+    const isDoneOD = isBil ? !!sd.od : isDone;
+    const isDoneOS = isBil ? !!sd.os : isDone;
+
+    const prevAllDone = vis.slice(0,i).every(s=>p.stages[s.id]&&p.stages[s.id].done);
+    const isAction = !isDone && prevAllDone;
+    const dotCls = isDone?'done':(isAction?'action':'pending');
+
+    if(i>0){
+      const prevStage = vis[i-1];
+      const prevBil = prevStage.bilateral && isBilateral;
+      
+      // Map out Git branch logic
+      let connType = 'single';
+      if (!prevBil && isBil) connType = 'split';
+      else if (prevBil && isBil) connType = 'parallel';
+      else if (prevBil && !isBil) connType = 'merge';
+
+      html+=`<div class="tl-connector">${getBranchSVG(connType, isDoneOD, isDoneOS)}</div>`;
+    }
+
+    html+=`<div class="tl-node-wrap"><div class="tl-graphic-area">`;
+    if(isBil){
+      html+=`<div class="tl-bilateral-branch">
+        <div class="tl-bi-dot-wrap top-branch"><span class="tl-bi-label" style="color:#185FA5">OD</span>
+          <div class="tl-bi-dot ${sd.od?'done':'pending'}" onclick="nodeClick('${pid}','${stage.id}','od',event)"><i class="ti ${stage.icon}" aria-hidden="true" style="font-size:10px"></i></div>
+          ${sd.od ? `<div class="tl-bi-date">${sd.od}</div>` : ''}
+        </div>
+        <div class="tl-bi-dot-wrap bot-branch"><span class="tl-bi-label" style="color:#3B6D11">OS</span>
+          <div class="tl-bi-dot ${sd.os?'done':'pending'}" onclick="nodeClick('${pid}','${stage.id}','os',event)"><i class="ti ${stage.icon}" aria-hidden="true" style="font-size:10px"></i></div>
+          ${sd.os ? `<div class="tl-bi-date">${sd.os}</div>` : ''}
+        </div>
+      </div>`;
+    } else {
+      html+=`<div class="tl-dot ${dotCls}" id="dot-${pid}-${stage.id}" onclick="nodeClick('${pid}','${stage.id}',null,event)">
+        <i class="ti ${stage.icon}" aria-hidden="true" style="font-size:13px"></i></div>`;
+    }
+    html+=`</div><div class="tl-stage-name">${stage.label}</div>`;
+    
+    if(!isBil && isDone){
+      const lbl=sd.date||sd.value||sd.amount||'';
+      if(lbl) html+=`<div class="tl-date">${lbl}</div>`;
+    }
+    html+=`</div>`;
+  });
+
+  html+=`</div></div></div>`;
+  td.innerHTML = html;
+}
+
+function nodeClick(pid, stageId, eye, ev){
+  ev.stopPropagation();
+  const stage = STAGES.find(s=>s.id===stageId);
+  const p = patients.find(x=>x.id===pid);
+  const sd = p.stages[stageId]||{};
+
+  // Get the click coordinates for the pop-out animation
+  const rect = ev.currentTarget.getBoundingClientRect();
+  modalOrigin = {
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2
+  };
+
+  const overlay = document.getElementById('modal-overlay');
+  const content = document.getElementById('modal-content');
+
+  let fh = `<div class="modal-form">
+    <div class="form-title">
+      <i class="ti ${stage.icon}" aria-hidden="true" style="font-size:18px;color:#378ADD"></i>${stage.label}
+      ${sd.done?'<span class="badge badge-teal" style="font-size:10px;padding:2px 8px;margin-left:auto">Completed</span>':''}
+    </div>`;
+
+  if(stageId==='waitlist'){
+    fh+=`<div class="form-row"><div class="form-group" style="flex:1"><label>Waitlist location</label>
+      <select id="wl-val"><option value="">Select…</option>
+      ${['OLE','SJ','Both'].map(v=>`<option value="${v}"${sd.value===v?' selected':''}>${v}</option>`).join('')}
+      </select></div></div>`;
+  } else if(stageId==='sc'){
+    fh+=`<div class="info-note"><i class="ti ti-robot" aria-hidden="true"></i> Date is auto-filled. Eye and package entered by staff.</div>
+    <div class="form-row">
+      <div class="form-group" style="flex:2"><label>SC date</label>
+        <input class="auto-f" id="sc-date" value="${sd.date||''}" placeholder="Auto-filled" readonly/>
+        <span class="override-link" onclick="unlockField('sc-date')"><i class="ti ti-lock-open" style="font-size:9px" aria-hidden="true"></i> Override</span>
+      </div>
+      <div class="form-group" style="flex:1"><label>Eye</label>
+        <select id="sc-eye"><option value="">Select…</option>
+        ${['OD','OS','OU'].map(v=>`<option value="${v}"${sd.eye===v?' selected':''}>${v}</option>`).join('')}</select>
+      </div>
+      <div class="form-group" style="flex:1.5"><label>Package</label>
+        <select id="sc-pkg"><option value="">Select…</option>
+        ${['R1','RLE','R2','R3','R4'].map(v=>`<option value="${v}"${sd.pkg===v?' selected':''}>${v}</option>`).join('')}</select>
+      </div>
+    </div>`;
+  } else if(stageId==='comgmt'){
+    fh+=`<div class="form-row">
+      <div class="form-group" style="flex:1"><label>Amount</label><input id="cg-amt" value="${sd.amount||''}" placeholder="e.g. $300"/></div>
+      <div class="form-group" style="flex:1"><label>Fee confirmation #</label><input id="cg-ref" value="${sd.fee_ref||''}" placeholder="e.g. CM-1234"/></div>
+    </div>`;
+  } else {
+    fh+=`<div class="info-note"><i class="ti ti-robot" aria-hidden="true"></i> This stage is filled automatically by the system.</div>
+    <div class="form-row">
+      <div class="form-group" style="flex:1"><label>Date</label>
+        <input class="auto-f" id="auto-dt-${stageId}" value="${sd.date||''}" placeholder="Auto-filled" readonly/>
+        <span class="override-link" onclick="unlockField('auto-dt-${stageId}')"><i class="ti ti-lock-open" style="font-size:9px" aria-hidden="true"></i> Override date</span>
+      </div>
+      ${stage.hasStatus?`<div class="form-group" style="flex:1"><label>Status</label><input class="auto-f" value="${sd.status||''}" placeholder="Auto-filled" readonly/></div>`:''}
+    </div>`;
+  }
+  fh+=`<div class="form-actions">
+    <button class="btn-save" onclick="saveStage('${pid}','${stageId}')">Save</button>
+    <button class="btn-cancel" onclick="closeForm()">Cancel</button>
+  </div></div>`;
+
+  content.innerHTML = fh;
+
+  // Initialize pop-out state from the exact origin
+  content.style.left = `${modalOrigin.x}px`;
+  content.style.top = `${modalOrigin.y}px`;
+  content.style.transform = `translate(-50%, -50%) scale(0.1)`;
+  content.style.opacity = '0';
+  
+  overlay.style.display = 'flex';
+  
+  // Trigger a reflow before animating
+  void content.offsetWidth;
+
+  // Animate to full size in the center
+  overlay.classList.add('active');
+  content.classList.add('active');
+  content.style.left = `50%`;
+  content.style.top = `50%`;
+  content.style.transform = `translate(-50%, -50%) scale(1)`;
+  content.style.opacity = '1';
+}
+
+function unlockField(id){ const el=document.getElementById(id); if(el){el.readOnly=false;el.classList.remove('auto-f');el.focus();} }
+
+function saveStage(pid,stageId){
+  const p=patients.find(x=>x.id===pid);
+  if(!p.stages[stageId]) p.stages[stageId]={};
+  const s=p.stages[stageId];
+  if(stageId==='waitlist'){ const v=document.getElementById('wl-val'); if(v&&v.value){s.done=true;s.value=v.value;} }
+  else if(stageId==='sc'){ const e=document.getElementById('sc-eye'),k=document.getElementById('sc-pkg'),d=document.getElementById('sc-date'); if(e)s.eye=e.value; if(k)s.pkg=k.value; if(d&&d.value)s.date=d.value; s.done=!!(s.eye&&s.pkg); }
+  else if(stageId==='comgmt'){ const a=document.getElementById('cg-amt'),r=document.getElementById('cg-ref'); if(a)s.amount=a.value; if(r)s.fee_ref=r.value; s.done=!!(s.amount&&s.fee_ref); }
+  else { const d=document.getElementById('auto-dt-'+stageId); if(d&&d.value)s.date=d.value; s.done=true; }
+  
+  closeForm();
+  renderTimeline(pid); // Refresh the timeline dots to show completed status
+  renderChevrons();
+  applyFilters();
+}
+
+function closeForm() {
+  const overlay = document.getElementById('modal-overlay');
+  const content = document.getElementById('modal-content');
+  
+  // Reverse the animation back to the origin
+  overlay.classList.remove('active');
+  content.classList.remove('active');
+  content.style.left = `${modalOrigin.x}px`;
+  content.style.top = `${modalOrigin.y}px`;
+  content.style.transform = `translate(-50%, -50%) scale(0.1)`;
+  content.style.opacity = '0';
+
+  // Wait for the transition to finish before hiding display
+  setTimeout(() => {
+    overlay.style.display = 'none';
+  }, 300);
+}
+
+renderChevrons();
+applyFilters();
+</script>
+</body>
+</html>
